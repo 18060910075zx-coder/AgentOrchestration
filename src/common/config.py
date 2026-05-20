@@ -44,6 +44,25 @@ class Config:
                 return default
         return current
 
+    def get_int(self, key: str, default: Optional[int] = None) -> Optional[int]:
+        value = self.get(key, default)
+        if value is None:
+            return default
+        if isinstance(value, bool):
+            raise ValueError(f"Configuration value for '{key}' must be an integer, got boolean")
+        if isinstance(value, int):
+            return value
+        if isinstance(value, str):
+            stripped = value.strip()
+            if stripped:
+                try:
+                    return int(stripped)
+                except ValueError as exc:
+                    raise ValueError(
+                        f"Configuration value for '{key}' must be an integer, got {value!r}"
+                    ) from exc
+        raise ValueError(f"Configuration value for '{key}' must be an integer, got {type(value).__name__}")
+
     def set(self, key: str, value: Any) -> None:
         self._set_nested(key, value)
 

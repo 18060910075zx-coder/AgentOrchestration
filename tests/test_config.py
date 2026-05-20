@@ -32,6 +32,38 @@ class TestConfig:
         assert data["key1"] == "value1"
         assert data["key2"] == "value2"
 
+    def test_get_int_from_json_number(self, tmp_path):
+        config_file = tmp_path / "config.json"
+        config_file.write_text('{"runtime": {"timeout": 30}}')
+        config = Config(str(config_file))
+        assert config.get_int("runtime.timeout") == 30
+
+    def test_get_int_from_numeric_string(self):
+        config = Config()
+        config.set("memory.limit", "512")
+        assert config.get_int("memory.limit") == 512
+
+    def test_get_int_from_env_override(self, monkeypatch):
+        monkeypatch.setenv("AO_RUNTIME_TIMEOUT", "45")
+        config = Config()
+        assert config.get_int("runtime.timeout") == 45
+
+    def test_get_int_returns_default_for_missing_key(self):
+        config = Config()
+        assert config.get_int("runtime.timeout", 10) == 10
+
+    def test_get_int_rejects_non_numeric_string(self):
+        config = Config()
+        config.set("runtime.timeout", "soon")
+        with pytest.raises(ValueError, match="runtime.timeout"):
+            config.get_int("runtime.timeout")
+
+    def test_get_int_rejects_boolean(self):
+        config = Config()
+        config.set("runtime.timeout", True)
+        with pytest.raises(ValueError, match="runtime.timeout"):
+            config.get_int("runtime.timeout")
+
 # 2019-02-01T18:58:35 update
 
 # 2019-07-31T13:45:15 update
