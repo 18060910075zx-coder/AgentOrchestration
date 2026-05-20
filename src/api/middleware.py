@@ -2,6 +2,7 @@
 
 import time
 import logging
+import hashlib
 from typing import Callable
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -11,12 +12,27 @@ logger = logging.getLogger(__name__)
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
+    @staticmethod
+    def _audit_actor_from_token(token: str) -> str:
+        token_digest = hashlib.sha256(token.encode("utf-8")).hexdigest()[:12]
+        return f"bearer:{token_digest}"
+
+    @staticmethod
+    def _clear_audit_actor(request: Request) -> None:
+        if hasattr(request.state, "audit_actor"):
+            delattr(request.state, "audit_actor")
+
     async def dispatch(self, request: Request, call_next: Callable) -> Response:
+        self._clear_audit_actor(request)
         if request.url.path.startswith("/api/v2") and request.url.path != "/api/v2/auth/token":
             token = request.headers.get("Authorization", "")
             if not token.startswith("Bearer "):
                 return Response(status_code=401, content="Unauthorized")
-        return await call_next(request)
+            request.state.audit_actor = self._audit_actor_from_token(token)
+        try:
+            return await call_next(request)
+        finally:
+            self._clear_audit_actor(request)
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):
